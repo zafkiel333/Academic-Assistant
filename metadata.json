@@ -1,0 +1,5 @@
+{
+  "name": "AI 学术助理 (Academic Assistant)",
+  "description": "基于 LangChain 和大语言模型的 AI 学术助理，支持本地文献 RAG、联网搜索、思维导图生成、自评分优化及多模型切换。",
+  "requestFramePermissions": []
+}
