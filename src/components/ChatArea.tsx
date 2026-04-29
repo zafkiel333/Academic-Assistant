@@ -1,11 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { Send, Loader2, User, Bot } from 'lucide-react';
+import React, { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { Send, Loader2, User, Bot } from "lucide-react";
 
 export interface Message {
   id: string;
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   score?: number;
 }
@@ -16,12 +16,16 @@ interface ChatAreaProps {
   onSendMessage: (msg: string) => void;
 }
 
-export function ChatArea({ messages, isLoading, onSendMessage }: ChatAreaProps) {
-  const [input, setInput] = useState('');
+export function ChatArea({
+  messages,
+  isLoading,
+  onSendMessage,
+}: ChatAreaProps) {
+  const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   useEffect(() => {
@@ -32,7 +36,7 @@ export function ChatArea({ messages, isLoading, onSendMessage }: ChatAreaProps) 
     e.preventDefault();
     if (!input.trim() || isLoading) return;
     onSendMessage(input.trim());
-    setInput('');
+    setInput("");
   };
 
   return (
@@ -43,30 +47,32 @@ export function ChatArea({ messages, isLoading, onSendMessage }: ChatAreaProps) 
           <div className="h-full flex flex-col items-center justify-center text-slate-400">
             <Bot className="w-16 h-16 mb-4 opacity-50" />
             <p className="text-lg font-medium">你好，我是你的学术助理</p>
-            <p className="text-sm mt-2">我可以帮你整理文献、提取梗概、梳理技术脉络。</p>
+            <p className="text-sm mt-2">
+              我可以帮你整理文献、提取梗概、梳理技术脉络。
+            </p>
           </div>
         ) : (
           messages.map((msg) => (
             <div
               key={msg.id}
               className={`flex gap-4 ${
-                msg.role === 'user' ? 'justify-end' : 'justify-start'
+                msg.role === "user" ? "justify-end" : "justify-start"
               }`}
             >
-              {msg.role === 'assistant' && (
+              {msg.role === "assistant" && (
                 <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
                   <Bot className="w-5 h-5 text-indigo-600" />
                 </div>
               )}
-              
+
               <div
                 className={`max-w-[80%] rounded-2xl px-5 py-4 ${
-                  msg.role === 'user'
-                    ? 'bg-indigo-600 text-white rounded-tr-none'
-                    : 'bg-slate-50 border border-slate-100 text-slate-800 rounded-tl-none'
+                  msg.role === "user"
+                    ? "bg-indigo-600 text-white rounded-tr-none"
+                    : "bg-slate-50 border border-slate-100 text-slate-800 rounded-tl-none"
                 }`}
               >
-                {msg.role === 'assistant' ? (
+                {msg.role === "assistant" ? (
                   <div className="prose prose-sm prose-slate max-w-none">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
                       {msg.content}
@@ -77,7 +83,7 @@ export function ChatArea({ messages, isLoading, onSendMessage }: ChatAreaProps) 
                 )}
               </div>
 
-              {msg.role === 'user' && (
+              {msg.role === "user" && (
                 <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
                   <User className="w-5 h-5 text-slate-600" />
                 </div>
@@ -85,7 +91,7 @@ export function ChatArea({ messages, isLoading, onSendMessage }: ChatAreaProps) 
             </div>
           ))
         )}
-        
+
         {isLoading && (
           <div className="flex gap-4 justify-start">
             <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
@@ -93,7 +99,9 @@ export function ChatArea({ messages, isLoading, onSendMessage }: ChatAreaProps) 
             </div>
             <div className="bg-slate-50 border border-slate-100 rounded-2xl rounded-tl-none px-5 py-4 flex items-center gap-2">
               <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
-              <span className="text-sm text-slate-500">正在思考与整理文献...</span>
+              <span className="text-sm text-slate-500">
+                正在思考与整理文献...
+              </span>
             </div>
           </div>
         )}

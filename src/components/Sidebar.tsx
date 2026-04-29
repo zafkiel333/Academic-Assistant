@@ -1,5 +1,12 @@
-import React from 'react';
-import { Settings, BookOpen, Search, Sparkles, Trash2, Upload } from 'lucide-react';
+import React from "react";
+import {
+  Settings,
+  BookOpen,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
 
 interface SidebarProps {
   modelName: string;
@@ -20,7 +27,7 @@ export function Sidebar({
   useReflection,
   setUseReflection,
   onClearMemory,
-  onUpload
+  onUpload,
 }: SidebarProps) {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -63,12 +70,12 @@ export function Sidebar({
           <button
             onClick={() => setUseWebSearch(!useWebSearch)}
             className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-              useWebSearch ? 'bg-indigo-600' : 'bg-slate-300'
+              useWebSearch ? "bg-indigo-600" : "bg-slate-300"
             }`}
           >
             <span
               className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                useWebSearch ? 'translate-x-5' : 'translate-x-1'
+                useWebSearch ? "translate-x-5" : "translate-x-1"
               }`}
             />
           </button>
@@ -83,12 +90,12 @@ export function Sidebar({
           <button
             onClick={() => setUseReflection(!useReflection)}
             className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-              useReflection ? 'bg-indigo-600' : 'bg-slate-300'
+              useReflection ? "bg-indigo-600" : "bg-slate-300"
             }`}
           >
             <span
               className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                useReflection ? 'translate-x-5' : 'translate-x-1'
+                useReflection ? "translate-x-5" : "translate-x-1"
               }`}
             />
           </button>
@@ -102,7 +109,12 @@ export function Sidebar({
           <label className="flex items-center justify-center w-full px-4 py-2 bg-white border border-dashed border-slate-300 rounded-md cursor-pointer hover:bg-slate-50 transition-colors">
             <Upload className="w-4 h-4 mr-2 text-slate-500" />
             <span className="text-sm text-slate-600">上传 PDF/TXT</span>
-            <input type="file" className="hidden" accept=".pdf,.txt,.docx" onChange={handleFileChange} />
+            <input
+              type="file"
+              className="hidden"
+              accept=".pdf,.txt,.docx"
+              onChange={handleFileChange}
+            />
           </label>
         </div>
       </div>

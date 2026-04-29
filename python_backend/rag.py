@@ -14,9 +14,9 @@ class RAGManager:
     def _init_components(self):
         """延迟初始化组件，防止启动时因缺失API Key崩溃"""
         if self._embeddings is None:
-            # 【改为本地 Embedding 模型】
+            # 【纯本地 Embedding 模型】
             # 使用 BAAI/bge-small-zh-v1.5，这是一款非常优秀的开源中文向量模型
-            # 首次运行时会自动从 HuggingFace 下载模型权重到本地缓存
+            # 首次运行时会自动从 HuggingFace 下载模型权重到本地缓存，无需任何 API Key
             self._embeddings = HuggingFaceEmbeddings(model_name="BAAI/bge-small-zh-v1.5")
             
             # 初始化向量数据库

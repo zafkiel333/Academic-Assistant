@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { Sidebar } from './components/Sidebar';
-import { ChatArea, Message } from './components/ChatArea';
+import React, { useState } from "react";
+import { Sidebar } from "./components/Sidebar";
+import { ChatArea, Message } from "./components/ChatArea";
 
 export default function App() {
-  const [modelName, setModelName] = useState('gemini-pro');
+  const [modelName, setModelName] = useState("ollama");
   const [useWebSearch, setUseWebSearch] = useState(false);
   const [useReflection, setUseReflection] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -13,17 +13,17 @@ export default function App() {
   const handleSendMessage = async (content: string) => {
     const newUserMsg: Message = {
       id: Date.now().toString(),
-      role: 'user',
+      role: "user",
       content,
     };
-    
+
     setMessages((prev) => [...prev, newUserMsg]);
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("http://localhost:8000/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: content,
           model_name: modelName,
@@ -33,26 +33,33 @@ export default function App() {
         }),
       });
 
-      if (!res.ok) throw new Error('API request failed');
-      
+      if (!res.ok) {
+        let errMessage = "API request failed";
+        try {
+          const errData = await res.json();
+          errMessage = errData.detail || errData.error || errMessage;
+        } catch (e) {}
+        throw new Error(errMessage);
+      }
+
       const data = await res.json();
-      
+
       const newAssistantMsg: Message = {
         id: (Date.now() + 1).toString(),
-        role: 'assistant',
+        role: "assistant",
         content: data.reply,
         score: data.reflection_score,
       };
 
       setMessages((prev) => [...prev, newAssistantMsg]);
-    } catch (error) {
-      console.error('Error sending message:', error);
+    } catch (error: any) {
+      console.error("Error sending message:", error);
       setMessages((prev) => [
         ...prev,
         {
           id: (Date.now() + 1).toString(),
-          role: 'assistant',
-          content: '抱歉，请求失败，请检查网络或后端服务。',
+          role: "assistant",
+          content: `抱歉，请求失败，请检查网络或后端服务。\n\n**错误详情**：${error.message}`,
         },
       ]);
     } finally {
@@ -62,28 +69,30 @@ export default function App() {
 
   const handleUpload = async (file: File) => {
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append("file", file);
 
     try {
-      const res = await fetch('/api/upload', {
-        method: 'POST',
+      const res = await fetch("http://127.0.0.1:8000/api/upload", {
+        method: "POST",
         body: formData,
       });
       const data = await res.json();
       alert(data.message);
     } catch (error) {
-      console.error('Upload failed:', error);
-      alert('上传失败');
+      console.error("Upload failed:", error);
+      alert("上传失败");
     }
   };
 
   const handleClearMemory = async () => {
-    if (!confirm('确定要清除当前会话的记忆吗？')) return;
+    if (!confirm("确定要清除当前会话的记忆吗？")) return;
     try {
-      await fetch(`/api/memory/${sessionId}`, { method: 'DELETE' });
+      await fetch(`http://127.0.0.1:8000/api/memory/${sessionId}`, {
+        method: "DELETE",
+      });
       setMessages([]);
     } catch (error) {
-      console.error('Clear memory failed:', error);
+      console.error("Clear memory failed:", error);
     }
   };
 

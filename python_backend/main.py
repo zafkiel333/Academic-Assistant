@@ -28,6 +28,11 @@ app.add_middleware(
 rag_manager = RAGManager(persist_directory="./chroma_db")
 academic_agent = AcademicAgent(rag_manager=rag_manager)
 
+@app.get("/")
+async def root():
+    """健康检查接口，用于在浏览器中测试后端是否正常启动"""
+    return {"status": "success", "message": "AI Academic Assistant Backend is running!"}
+
 class ChatRequest(BaseModel):
     message: str
     model_name: str = "gemini-pro"
@@ -65,7 +70,9 @@ async def chat_endpoint(request: ChatRequest):
             original_reply=result.get("original_reply")
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        import traceback
+        error_detail = f"{str(e)}\n\nTraceback:\n{traceback.format_exc()}"
+        raise HTTPException(status_code=500, detail=error_detail)
 
 @app.post("/api/upload")
 async def upload_document(file: UploadFile = File(...)):
