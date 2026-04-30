@@ -20,3 +20,4 @@ beautifulsoup4>=4.12.3
 duckduckgo-search>=6.2.0
 pypdf>=4.3.1
 docx2txt>=0.8
+requests>=2.31.0

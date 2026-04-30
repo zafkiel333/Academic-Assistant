@@ -1,14 +1,72 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { ChatArea, Message } from "./components/ChatArea";
+import { FileModal } from "./components/FileModal";
 
 export default function App() {
   const [modelName, setModelName] = useState("ollama");
   const [useWebSearch, setUseWebSearch] = useState(false);
   const [useReflection, setUseReflection] = useState(false);
+  const [showThought, setShowThought] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [sessionId] = useState(() => Math.random().toString(36).substring(7));
+  const [sessionId, setSessionId] = useState(() =>
+    Math.random().toString(36).substring(7),
+  );
+  const [sessions, setSessions] = useState<string[]>([]);
+  const [isFileModalOpen, setIsFileModalOpen] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    fetchSessions();
+  }, []);
+
+  const fetchSessions = async () => {
+    try {
+      const res = await fetch("http://127.0.0.1:8000/api/sessions");
+      const data = await res.json();
+      if (data.status === "success") {
+        setSessions(data.sessions);
+      }
+    } catch (e) {
+      console.error("Failed to fetch sessions", e);
+    }
+  };
+
+  const handleSelectSession = async (id: string) => {
+    try {
+      setSessionId(id);
+      setIsLoading(true);
+      const res = await fetch(`http://127.0.0.1:8000/api/sessions/${id}`);
+      const data = await res.json();
+      if (data.status === "success" && data.messages) {
+        const loadedMsgs = data.messages.map((m: any, idx: number) => ({
+          id: `${id}-${idx}`,
+          role: m.type === "human" ? "user" : "assistant",
+          content: m.content,
+        }));
+        setMessages(loadedMsgs);
+        
+        if (data.config) {
+          setModelName(data.config.model_name || "ollama");
+          setUseWebSearch(data.config.use_web_search || false);
+          setUseReflection(data.config.use_reflection || false);
+        }
+      } else {
+        setMessages([]);
+      }
+    } catch (e) {
+      console.error("Failed to load session", e);
+      setMessages([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleNewSession = () => {
+    setSessionId(Math.random().toString(36).substring(7));
+    setMessages([]);
+  };
 
   const handleSendMessage = async (content: string) => {
     const newUserMsg: Message = {
@@ -20,8 +78,11 @@ export default function App() {
     setMessages((prev) => [...prev, newUserMsg]);
     setIsLoading(true);
 
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+
     try {
-      const res = await fetch("http://localhost:8000/api/chat", {
+      const res = await fetch("http://127.0.0.1:8000/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -31,6 +92,7 @@ export default function App() {
           use_reflection: useReflection,
           session_id: sessionId,
         }),
+        signal: abortController.signal,
       });
 
       if (!res.ok) {
@@ -52,18 +114,37 @@ export default function App() {
       };
 
       setMessages((prev) => [...prev, newAssistantMsg]);
+      fetchSessions(); // Refresh session list
     } catch (error: any) {
-      console.error("Error sending message:", error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: (Date.now() + 1).toString(),
-          role: "assistant",
-          content: `抱歉，请求失败，请检查网络或后端服务。\n\n**错误详情**：${error.message}`,
-        },
-      ]);
+      if (error.name === "AbortError") {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: "⚠️ 对话已中止。",
+          },
+        ]);
+      } else {
+        console.error("Error sending message:", error);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: `抱歉，请求失败，请检查网络或后端服务。\n\n**错误详情**：${error.message}`,
+          },
+        ]);
+      }
     } finally {
       setIsLoading(false);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const handleCancelGenerate = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
     }
   };
 
@@ -84,15 +165,17 @@ export default function App() {
     }
   };
 
-  const handleClearMemory = async () => {
-    if (!confirm("确定要清除当前会话的记忆吗？")) return;
+  const handleClearAllMemories = async () => {
+    if (!confirm("确定要删除所有对话记忆吗？此操作不可恢复。")) return;
     try {
-      await fetch(`http://127.0.0.1:8000/api/memory/${sessionId}`, {
+      await fetch(`http://127.0.0.1:8000/api/sessions`, {
         method: "DELETE",
       });
       setMessages([]);
+      fetchSessions();
+      handleNewSession();
     } catch (error) {
-      console.error("Clear memory failed:", error);
+      console.error("Clear all memories failed:", error);
     }
   };
 
@@ -105,14 +188,26 @@ export default function App() {
         setUseWebSearch={setUseWebSearch}
         useReflection={useReflection}
         setUseReflection={setUseReflection}
-        onClearMemory={handleClearMemory}
+        showThought={showThought}
+        setShowThought={setShowThought}
+        onClearAllMemories={handleClearAllMemories}
         onUpload={handleUpload}
+        onOpenFiles={() => setIsFileModalOpen(true)}
+        sessions={sessions}
+        currentSessionId={sessionId}
+        onSelectSession={handleSelectSession}
+        onNewSession={handleNewSession}
       />
       <ChatArea
         messages={messages}
         isLoading={isLoading}
+        showThought={showThought}
         onSendMessage={handleSendMessage}
+        onCancel={handleCancelGenerate}
       />
+      {isFileModalOpen && (
+        <FileModal onClose={() => setIsFileModalOpen(false)} />
+      )}
     </div>
   );
 }

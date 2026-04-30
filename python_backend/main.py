@@ -6,14 +6,22 @@ load_dotenv()
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List, Optional
 import uvicorn
+
+import os
+from dotenv import load_dotenv
 
 from agent import AcademicAgent
 from rag import RAGManager
 
 app = FastAPI(title="AI Academic Assistant API")
+
+# 挂载静态文件目录供图文生成访问
+os.makedirs("./public_images", exist_ok=True)
+app.mount("/api/public_images", StaticFiles(directory="public_images"), name="public_images")
 
 # 允许跨域请求
 app.add_middleware(
@@ -55,7 +63,8 @@ async def chat_endpoint(request: ChatRequest):
         academic_agent.update_config(
             model_name=request.model_name,
             use_web_search=request.use_web_search,
-            use_reflection=request.use_reflection
+            use_reflection=request.use_reflection,
+            session_id=request.session_id
         )
         
         # 2. 获取回答
@@ -93,11 +102,56 @@ async def upload_document(file: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/api/files")
+async def get_files():
+    """获取所有已上传的文件列表"""
+    try:
+        files = rag_manager.list_documents()
+        return {"status": "success", "files": files}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.delete("/api/files/{filename}")
+async def delete_file(filename: str):
+    """删除指定的文献"""
+    try:
+        rag_manager.delete_document(filename)
+        return {"status": "success", "message": f"文件 {filename} 及其索引已成功删除"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/sessions")
+async def get_sessions():
+    """获取所有会话列表"""
+    try:
+        sessions = academic_agent.list_sessions()
+        return {"status": "success", "sessions": sessions}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/sessions/{session_id}")
+async def get_session_history(session_id: str):
+    """获取指定会话的历史记录"""
+    try:
+        data = academic_agent.get_session_data_json(session_id)
+        return {"status": "success", "messages": data["messages"], "config": data["config"]}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.delete("/api/memory/{session_id}")
 async def clear_memory(session_id: str):
     """清除指定会话的记忆"""
     academic_agent.clear_memory(session_id)
     return {"status": "success", "message": "记忆已清除"}
+
+@app.delete("/api/sessions")
+async def clear_all_memories():
+    """清除所有会话记忆"""
+    try:
+        academic_agent.clear_all_memories()
+        return {"status": "success", "message": "所有记忆已清除"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

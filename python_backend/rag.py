@@ -14,9 +14,12 @@ class RAGManager:
     def _init_components(self):
         """延迟初始化组件，防止启动时因缺失API Key崩溃"""
         if self._embeddings is None:
+            # 解决国内可能无法直连 HuggingFace 下载模型的问题
+            os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
+            
             # 【纯本地 Embedding 模型】
             # 使用 BAAI/bge-small-zh-v1.5，这是一款非常优秀的开源中文向量模型
-            # 首次运行时会自动从 HuggingFace 下载模型权重到本地缓存，无需任何 API Key
+            # 首次运行时会自动从 HuggingFace 的镜像站下载模型权重到本地缓存，无需任何 API Key
             self._embeddings = HuggingFaceEmbeddings(model_name="BAAI/bge-small-zh-v1.5")
             
             # 初始化向量数据库
@@ -64,6 +67,32 @@ class RAGManager:
         # 注意：新版 Chroma 已弃用 persist() 方法，数据会自动持久化到 persist_directory
         
         return len(chunks)
+
+    def list_documents(self) -> list:
+        """获取已上传的文件列表"""
+        docs_dir = "./docs"
+        if not os.path.exists(docs_dir):
+            return []
+        return [f for f in os.listdir(docs_dir) if os.path.isfile(os.path.join(docs_dir, f))]
+
+    def delete_document(self, filename: str):
+        """删除指定的文件及其在向量数据库中的数据"""
+        self._init_components()
+        file_path = f"./docs/{filename}"
+        
+        # 删除本地文件
+        if os.path.exists(file_path):
+            os.remove(file_path)
+            
+        # 从向量数据库中删除
+        try:
+            # 根据元数据 source 进行匹配删除
+            # 先找到对应文件的所有块的 ID
+            data = self._vectorstore.get(where={"source": file_path})
+            if data and data.get('ids'):
+                self._vectorstore.delete(ids=data['ids'])
+        except Exception as e:
+            print(f"从向量数据库删除文件失败: {e}")
 
     def search(self, query: str) -> str:
         """

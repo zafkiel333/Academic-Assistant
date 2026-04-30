@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Send, Loader2, User, Bot } from "lucide-react";
+import { Send, Loader2, User, Bot, BrainCircuit, Square } from "lucide-react";
 
 export interface Message {
   id: string;
@@ -13,13 +13,28 @@ export interface Message {
 interface ChatAreaProps {
   messages: Message[];
   isLoading: boolean;
+  showThought: boolean;
   onSendMessage: (msg: string) => void;
+  onCancel?: () => void;
 }
+
+const splitThought = (content: string) => {
+  const thinkMatch = content.match(/<think>([\s\S]*?)<\/think>/);
+  if (thinkMatch) {
+    return {
+      thought: thinkMatch[1].trim(),
+      answer: content.replace(/<think>[\s\S]*?<\/think>/, "").trim(),
+    };
+  }
+  return { thought: null, answer: content };
+};
 
 export function ChatArea({
   messages,
   isLoading,
+  showThought,
   onSendMessage,
+  onCancel,
 }: ChatAreaProps) {
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -40,7 +55,7 @@ export function ChatArea({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-white h-full">
+    <div className="flex-1 min-w-0 flex flex-col bg-white h-full">
       {/* 消息列表 */}
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {messages.length === 0 ? (
@@ -52,44 +67,70 @@ export function ChatArea({
             </p>
           </div>
         ) : (
-          messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`flex gap-4 ${
-                msg.role === "user" ? "justify-end" : "justify-start"
-              }`}
-            >
-              {msg.role === "assistant" && (
-                <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
-                  <Bot className="w-5 h-5 text-indigo-600" />
-                </div>
-              )}
-
+          messages.map((msg) => {
+            const { thought, answer } = splitThought(msg.content);
+            return (
               <div
-                className={`max-w-[80%] rounded-2xl px-5 py-4 ${
-                  msg.role === "user"
-                    ? "bg-indigo-600 text-white rounded-tr-none"
-                    : "bg-slate-50 border border-slate-100 text-slate-800 rounded-tl-none"
+                key={msg.id}
+                className={`flex gap-4 ${
+                  msg.role === "user" ? "justify-end" : "justify-start"
                 }`}
               >
-                {msg.role === "assistant" ? (
-                  <div className="prose prose-sm prose-slate max-w-none">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {msg.content}
-                    </ReactMarkdown>
+                {msg.role === "assistant" && (
+                  <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
+                    <Bot className="w-5 h-5 text-indigo-600" />
                   </div>
-                ) : (
-                  <p className="whitespace-pre-wrap">{msg.content}</p>
+                )}
+
+                <div
+                  className={`max-w-[80%] rounded-2xl px-5 py-4 ${
+                    msg.role === "user"
+                      ? "bg-indigo-600 text-white rounded-tr-none"
+                      : "bg-slate-50 border border-slate-100 text-slate-800 rounded-tl-none"
+                  }`}
+                >
+                  {msg.role === "assistant" ? (
+                    <div className="flex flex-col gap-3">
+                      {showThought && thought && (
+                        <div className="bg-slate-100/50 p-4 rounded-lg text-sm text-slate-600 border border-slate-200">
+                          <div className="flex items-center gap-2 mb-2 text-slate-500 font-semibold border-b border-slate-200 pb-2">
+                            <BrainCircuit className="w-4 h-4" />
+                            思维链 (思考过程)
+                          </div>
+                          <div className="whitespace-pre-wrap leading-relaxed font-mono text-[13px]">
+                            {thought}
+                          </div>
+                        </div>
+                      )}
+
+                      {thought && !showThought && answer.length === 0 && (
+                        <div className="flex items-center gap-2 text-sm text-slate-400 italic">
+                          <BrainCircuit className="w-4 h-4" />
+                          已隐藏思考过程
+                        </div>
+                      )}
+
+                      {answer.length > 0 && (
+                        <div className="prose prose-sm prose-slate max-w-none">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {answer}
+                          </ReactMarkdown>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                  )}
+                </div>
+
+                {msg.role === "user" && (
+                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
+                    <User className="w-5 h-5 text-slate-600" />
+                  </div>
                 )}
               </div>
-
-              {msg.role === "user" && (
-                <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
-                  <User className="w-5 h-5 text-slate-600" />
-                </div>
-              )}
-            </div>
-          ))
+            );
+          })
         )}
 
         {isLoading && (
@@ -122,13 +163,24 @@ export function ChatArea({
             className="w-full bg-slate-50 border border-slate-300 rounded-full pl-6 pr-14 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
             disabled={isLoading}
           />
-          <button
-            type="submit"
-            disabled={!input.trim() || isLoading}
-            className="absolute right-2 p-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            <Send className="w-4 h-4" />
-          </button>
+          {isLoading ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              title="中止生成"
+              className="absolute right-2 p-2 bg-rose-500 text-white rounded-full hover:bg-rose-600 transition-colors"
+            >
+              <Square className="w-4 h-4 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              className="absolute right-2 p-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          )}
         </form>
         <div className="text-center mt-2 text-xs text-slate-400">
           AI 生成的内容可能存在误差，请结合原文核实。
